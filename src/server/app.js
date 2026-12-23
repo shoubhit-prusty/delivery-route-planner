@@ -4,6 +4,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { ZodError } from 'zod';
+import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { startSockets } from '../live/sockets.js';
 import { redis } from '../redis.js';
@@ -13,7 +14,7 @@ import { routes } from './routes.js';
 const WEBSITE = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 export async function buildApp({ logger = false, requestsPerMinute = 300 } = {}) {
-  const app = Fastify({ logger });
+  const app = Fastify({ logger, trustProxy: config.trustProxy });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {

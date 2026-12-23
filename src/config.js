@@ -15,6 +15,9 @@ export const config = {
   simulationSpeed: Number(env.SIMULATION_SPEED ?? 60),
   travelProvider: env.TRAVEL_PROVIDER ?? 'estimate',
   osrmUrl: env.OSRM_URL ?? 'https://router.project-osrm.org',
+  pingflowUrl: env.PINGFLOW_URL?.replace(/\/$/, ''),
+  pingflowApiKey: env.PINGFLOW_API_KEY,
+  trustProxy: env.TRUST_PROXY === 'true',
   runWorkerInApi: (env.RUN_WORKER_IN_API ?? 'true') === 'true',
 };
 

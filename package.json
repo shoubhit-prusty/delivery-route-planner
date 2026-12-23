@@ -16,7 +16,8 @@
     "migrate": "node src/db/migrate.js",
     "worker": "node src/worker/index.js",
     "build": "vite build",
-    "dev:web": "vite"
+    "dev:web": "vite",
+    "setup:pingflow": "node scripts/setup-pingflow.js"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.3.1",

@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { pool, withTransaction } from '../db/pool.js';
+import { DELIVERED, ON_THE_WAY, saveNotifications, sendNotifications } from '../notifications/outbox.js';
 import { requestPlan } from '../planning/queue.js';
 import { announceChange } from './changes.js';
 
@@ -21,10 +22,12 @@ export async function tickStore(storeId, { minutes = (TICK_MS / 60_000) * config
     const store = rows[0];
     const clock = store.clock_minutes;
 
-    await client.query(
-      "UPDATE orders SET status = 'delivered' WHERE store_id = $1 AND status = 'on_the_way' AND arrive_at <= $2",
+    const delivered = await client.query(
+      `UPDATE orders SET status = 'delivered'
+       WHERE store_id = $1 AND status = 'on_the_way' AND arrive_at <= $2 RETURNING id`,
       [storeId, clock],
     );
+    await saveNotifications(client, DELIVERED, delivered.rows.map((order) => order.id));
     await client.query('UPDATE trips SET finished = true WHERE store_id = $1 AND NOT finished AND returns_at <= $2', [storeId, clock]);
 
     const plans = await client.query(
@@ -80,6 +83,7 @@ export async function tickStore(storeId, { minutes = (TICK_MS / 60_000) * config
 }
 
 async function startTrip(client, storeId, route, clock, shift) {
+  const orderIds = route.stops.map((stop) => stop.orderId);
   const returnsAt = route.returnAt + shift;
   const { rows } = await client.query(
     'INSERT INTO trips (store_id, rider_id, left_at, returns_at) VALUES ($1, $2, $3, $4) RETURNING id',
@@ -90,8 +94,9 @@ async function startTrip(client, storeId, route, clock, shift) {
     `UPDATE orders SET status = 'on_the_way', trip_id = $1, arrive_at = stop.arrive_at
      FROM unnest($2::uuid[], $3::float8[]) AS stop (order_id, arrive_at)
      WHERE orders.id = stop.order_id`,
-    [rows[0].id, route.stops.map((stop) => stop.orderId), route.stops.map((stop) => stop.arriveAt + shift)],
+    [rows[0].id, orderIds, route.stops.map((stop) => stop.arriveAt + shift)],
   );
+  await saveNotifications(client, ON_THE_WAY, orderIds);
 }
 
 // Starts or pauses a store's clock.
@@ -100,7 +105,7 @@ export async function setRunning(storeId, running) {
   return rowCount === 1;
 }
 
-// Ticks every running store about once a second.
+// About once a second: ticks every running store, then sends waiting messages.
 export function startTicker() {
   let stopped = false;
   let current = Promise.resolve();
@@ -111,6 +116,7 @@ export function startTicker() {
       for (const { id } of rows) {
         await tickStore(id).catch((error) => console.error(`Store ${id}:`, error.message));
       }
+      await sendNotifications();
     }).catch((error) => console.error('Ticker:', error.message));
   }, TICK_MS);
 

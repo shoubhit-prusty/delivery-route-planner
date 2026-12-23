@@ -9,6 +9,7 @@ process.env.REDIS_URL ??= 'redis://localhost:6380/1';
 process.env.QUEUE_PREFIX = `test-${process.pid}`;
 process.env.SOLVE_TIME_LIMIT_MS = '100';
 process.env.TRAVEL_PROVIDER = 'estimate';
+process.env.PINGFLOW_URL = ''; // tests must never message anyone
 
 const name = new URL(url).pathname.slice(1);
 if (!name.endsWith('_test')) throw new Error('The test database name must end with _test');
