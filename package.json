@@ -1,0 +1,14 @@
+{
+  "name": "delivery-route-planner",
+  "version": "0.1.0",
+  "description": "Plans delivery routes for multiple riders with bag limits and deadlines",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "compare": "node src/compare.js"
+  }
+}
