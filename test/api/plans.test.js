@@ -42,6 +42,21 @@ test('a new order starts a new plan by itself', async () => {
   assert.ok(plan.routes.some((route) => route.stops.some((stop) => stop.orderId === added.id)));
 });
 
+test('planning again never gives a worse plan', async () => {
+  const { store } = await createDemo({ orderCount: 40, riderCount: 6 });
+  let last = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const { planId } = (await post(`/api/stores/${store.id}/plans`)).json();
+    const { plan } = await waitFor(async () => {
+      const state = await get(`/api/stores/${store.id}`);
+      return state.plan?.id === planId && state;
+    }, 'the plan');
+    const score = plan.travel + plan.unassigned.length * 1000;
+    assert.ok(score <= last + 1e-6, `${last} -> ${score}`);
+    last = score;
+  }
+});
+
 test('an order added while planning is not left out', async () => {
   const { store } = await createDemo({ orderCount: 10 });
   const { rows } = await pool.query('INSERT INTO plans (store_id) VALUES ($1) RETURNING id', [store.id]);

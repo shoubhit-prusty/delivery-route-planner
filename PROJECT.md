@@ -118,16 +118,20 @@ This is called *optimistic locking*.
 A new order went to a rider who was still out, because the travel was equal. Now
 each minute of delay costs a little in the score.
 
-**4. Planning would freeze the API.**
+**4. Pressing Optimize again could give a worse plan.**
+The search is partly random, so the same 40 orders gave anything from 229 to 241
+minutes. Now a new plan replaces the current one only if it is better.
+
+**5. Planning would freeze the API.**
 It keeps the CPU busy for a second, and Node.js does one thing at a time. It runs
 in a worker thread, and the API answers "accepted" without waiting.
 
-**5. A message could be lost in a crash.**
+**6. A message could be lost in a crash.**
 If we saved "delivered" and crashed before sending the email, it would never go
 out. We save the message in the same transaction and send it afterwards
 (*transactional outbox*). Repeats use the same key, so PingFlow never sends twice.
 
-**6. The test server hid a mistake.**
+**7. The test server hid a mistake.**
 Our pretend PingFlow accepted any login header, so the tests passed with the
 wrong one. Reading PingFlow's code showed it, and a run against the real PingFlow confirmed the
 fix. The pretend server now checks it too.

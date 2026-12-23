@@ -9,6 +9,7 @@ const { problem, timeLimitMs } = workerData;
 const baseline = nearestNeighbour(problem);
 
 parentPort.postMessage({
-  plan: solve(problem, { steps: Infinity, timeLimitMs }),
+  // A different seed each time, so planning again explores different changes.
+  plan: solve(problem, { steps: Infinity, timeLimitMs, seed: Math.floor(Math.random() * 2 ** 32) }),
   baseline: { ...baseline, travel: scorePlan(problem, baseline).travel },
 });

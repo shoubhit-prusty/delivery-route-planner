@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { checkPlan } from '../algorithm/checkPlan.js';
-import { measureRoute } from '../algorithm/route.js';
+import { measureRoute, scorePlan } from '../algorithm/route.js';
 import { pool, withTransaction } from '../db/pool.js';
 import { lockStore, SERVICE_MINUTES } from '../db/stores.js';
 import { solveInThread } from './solveInThread.js';
@@ -35,11 +35,33 @@ async function readSnapshot(storeId) {
       "SELECT * FROM orders WHERE store_id = $1 AND status = 'waiting' ORDER BY number",
       [storeId],
     );
-    return { store, riders: riders.rows, orders: orders.rows };
+    const plans = await client.query(
+      "SELECT routes, unassigned FROM plans WHERE store_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 1",
+      [storeId],
+    );
+    return { store, riders: riders.rows, orders: orders.rows, currentPlan: plans.rows[0] };
   });
 }
 
-async function planSnapshot({ store, riders, orders }) {
+// The search is partly random, so a new plan can be worse than the current one.
+// Keeps the current plan unless the new one is really better. If the orders have
+// changed, the current plan no longer passes the check and the new one is used.
+function pickBetter(problem, newPlan, currentPlan, riders, orders) {
+  if (!currentPlan) return newPlan;
+  const number = new Map(orders.map((order, i) => [order.id, i + 1]));
+  const current = {
+    routes: riders.map((rider) => {
+      const route = currentPlan.routes.find((r) => r.riderId === rider.id);
+      return (route?.stops ?? []).map((stop) => number.get(stop.orderId));
+    }),
+    unassigned: currentPlan.unassigned.map((item) => number.get(item.orderId)),
+  };
+  const hasOldOrders = [...current.routes.flat(), ...current.unassigned].includes(undefined);
+  if (hasOldOrders || checkPlan(problem, current).length > 0) return newPlan;
+  return scorePlan(problem, newPlan).score < scorePlan(problem, current).score - 0.01 ? newPlan : current;
+}
+
+async function planSnapshot({ store, riders, orders, currentPlan }) {
   const { travel, source } = await getTravelTable([store, ...orders]);
   const problem = {
     orders: [null, ...orders.map(({ size, deadline }) => ({ size, deadline }))],
@@ -55,7 +77,8 @@ async function planSnapshot({ store, riders, orders }) {
   const earliestStart = Math.min(...problem.riders.map((rider) => rider.startTime));
   for (const rider of problem.riders) rider.delay = rider.startTime - earliestStart;
 
-  const { plan, baseline } = await solveInThread(problem, config.solveTimeLimitMs);
+  const { plan: newPlan, baseline } = await solveInThread(problem, config.solveTimeLimitMs);
+  const plan = pickBetter(problem, newPlan, currentPlan, riders, orders);
 
   // Never save a broken plan, even if the algorithm has a bug.
   const errors = checkPlan(problem, plan);
