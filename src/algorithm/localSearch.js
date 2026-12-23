@@ -1,10 +1,10 @@
 import { findCheapestPlace } from './cheapestInsertion.js';
 import { relocate, reversePart, swap } from './moves.js';
-import { measureRoute } from './route.js';
+import { delayCost, measureRoute } from './route.js';
 
 const TINY = 1e-9; // ignore "savings" that are only rounding noise
 
-// Minutes a change adds (negative = saves), or null if it breaks a rule.
+// How much a change adds to the score (negative = saves), or null if it breaks a rule.
 // Only the changed routes are measured, never the whole plan.
 export function costOfChange(problem, routes, changes) {
   let extra = 0;
@@ -13,6 +13,7 @@ export function costOfChange(problem, routes, changes) {
     const { travel, load, lateOrders } = measureRoute(problem, newRoute, startTime);
     if (load > bagLimit || lateOrders.length > 0) return null;
     extra += travel - measureRoute(problem, routes[rider]).travel;
+    extra += (newRoute.length - routes[rider].length) * delayCost(problem.riders[rider]);
   }
   return extra;
 }

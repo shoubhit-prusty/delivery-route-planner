@@ -6,6 +6,12 @@ const STORE = 0;
 // is always better than saving a few minutes.
 const UNASSIGNED_PENALTY = 1000;
 
+// rider.delay is how much later this rider can leave than the first free rider.
+// Each minute costs a little per order, so an order goes to a rider who is free
+// now unless waiting saves real travel.
+const DELAY_COST = 0.1;
+export const delayCost = (rider) => (rider.delay ?? 0) * DELAY_COST;
+
 // Walks along a route and works out its times and bag load. startTime is when
 // the rider leaves the store.
 export function measureRoute(problem, route, startTime = 0) {
@@ -43,5 +49,6 @@ export function isAllowed(problem, rider, route) {
 // Lower score is better.
 export function scorePlan(problem, plan) {
   const travel = plan.routes.reduce((sum, route) => sum + measureRoute(problem, route).travel, 0);
-  return { travel, score: travel + plan.unassigned.length * UNASSIGNED_PENALTY };
+  const delay = plan.routes.reduce((sum, route, i) => sum + route.length * delayCost(problem.riders[i]), 0);
+  return { travel, score: travel + delay + plan.unassigned.length * UNASSIGNED_PENALTY };
 }

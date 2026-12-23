@@ -11,6 +11,9 @@ const dot = (text, className, color, size) =>
     iconSize: [size, size],
   });
 
+const riderIcon = (color) =>
+  L.divIcon({ html: `<span style="border-color:${color}">🛵</span>`, className: 'marker rider-now', iconSize: [36, 36] });
+
 // textContent, so a customer's name can never be run as HTML.
 function label(text) {
   const element = document.createElement('span');
@@ -96,7 +99,7 @@ export function MapView({ state, routes, unassigned, onMapClick }) {
         continue;
       }
       const rider = state.riders.find((r) => r.id === trip.riderId);
-      const marker = L.marker(position, { icon: dot('🛵', 'rider-now', riderColor(rider), 34), zIndexOffset: 1000, keyboard: false })
+      const marker = L.marker(position, { icon: riderIcon(riderColor(rider)), zIndexOffset: 1000, keyboard: false })
         .bindTooltip(label(rider.name))
         .addTo(map.current);
       markers.set(trip.riderId, marker);

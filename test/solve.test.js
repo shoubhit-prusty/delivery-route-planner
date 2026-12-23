@@ -70,6 +70,14 @@ test('the planner never beats the exact answer', () => {
   }
 });
 
+test('gives an order to a free rider instead of one who is still out', () => {
+  const problem = smallProblem({ bagLimit: 4 });
+  problem.orders.length = 2; // only order A
+  problem.travel = problem.travel.slice(0, 2).map((row) => row.slice(0, 2));
+  Object.assign(problem.riders[0], { startTime: 40, delay: 40 });
+  assert.deepEqual(solve(problem, quick).routes, [[], [1]]);
+});
+
 test('stops at the time limit', () => {
   const start = performance.now();
   solve(createSampleProblem(), { steps: Infinity, timeLimitMs: 200 });

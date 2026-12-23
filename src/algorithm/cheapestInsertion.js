@@ -1,4 +1,4 @@
-import { isAllowed } from './route.js';
+import { delayCost, isAllowed } from './route.js';
 
 // Extra minutes caused by visiting `order` at `position` in the route:
 //   time(before -> order) + time(order -> after) - time(before -> after)
@@ -15,7 +15,7 @@ export function findCheapestPlace(problem, routes, order) {
   let best = null;
   routes.forEach((route, riderIndex) => {
     for (let position = 0; position <= route.length; position++) {
-      const extra = extraTime(problem, route, position, order);
+      const extra = extraTime(problem, route, position, order) + delayCost(problem.riders[riderIndex]);
       if (best && extra >= best.extra) continue; // cheap check first
 
       const newRoute = route.toSpliced(position, 0, order);

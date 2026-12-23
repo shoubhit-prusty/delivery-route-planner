@@ -52,6 +52,9 @@ async function planSnapshot({ store, riders, orders }) {
     serviceMinutes: SERVICE_MINUTES,
     travel,
   };
+  const earliestStart = Math.min(...problem.riders.map((rider) => rider.startTime));
+  for (const rider of problem.riders) rider.delay = rider.startTime - earliestStart;
+
   const { plan, baseline } = await solveInThread(problem, config.solveTimeLimitMs);
 
   // Never save a broken plan, even if the algorithm has a bug.
@@ -70,7 +73,6 @@ async function planSnapshot({ store, riders, orders }) {
     };
   });
 
-  const earliestStart = Math.min(...problem.riders.map((rider) => rider.startTime));
   const biggestBag = Math.max(...problem.riders.map((rider) => rider.bagLimit));
   const unassigned = plan.unassigned.map((order) => {
     const { size, deadline } = problem.orders[order];
