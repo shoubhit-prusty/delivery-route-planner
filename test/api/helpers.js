@@ -6,9 +6,13 @@ const { redis } = await import('../../src/redis.js');
 const { closeQueue } = await import('../../src/planning/queue.js');
 
 export { pool, redis };
-export const app = await buildApp();
+export const app = await buildApp({ requestsPerMinute: 100_000 }); // tests ask far more often than people
 export const post = (url, payload) => app.inject({ method: 'POST', url, payload });
-export const get = async (url) => (await app.inject(url)).json();
+export async function get(url) {
+  const response = await app.inject(url);
+  if (response.statusCode !== 200) throw new Error(`GET ${url}: ${response.statusCode} ${response.body}`);
+  return response.json();
+}
 export const createDemo = async (options) => (await post('/api/demo', options)).json();
 
 export async function waitFor(check, what, timeoutMs = 15_000) {

@@ -33,6 +33,13 @@ test('orders added at the same moment get different numbers', async () => {
   assert.equal(new Set(results.map((r) => r.json().number)).size, 10);
 });
 
+test('stops one visitor from creating endless stores', async () => {
+  const statuses = [];
+  for (let i = 0; i < 21; i++) statuses.push((await app.inject({ method: 'POST', url: '/api/demo', payload: { orderCount: 1 }, remoteAddress: '10.0.0.9' })).statusCode);
+  assert.equal(statuses.at(0), 201);
+  assert.equal(statuses.at(-1), 429);
+});
+
 test('rejects bad input with a clear message', async () => {
   const { store } = await demo({ orderCount: 1 });
   const url = `/api/stores/${store.id}/orders`;

@@ -3,6 +3,7 @@ import { HttpError } from '../errors.js';
 import { pool, withTransaction } from './pool.js';
 
 export const MAX_WAITING_ORDERS = 90;
+export const SERVICE_MINUTES = 3; // at each customer's door
 const MAX_DISTANCE_KM = 30;
 
 // Locks the store's row until the transaction ends, so changes to one store
@@ -63,12 +64,18 @@ async function insertOrder(client, store, order) {
 
 // Everything the website needs to draw one store.
 export async function getStoreState(storeId) {
-  const [stores, riders, orders, plans, pending] = await Promise.all([
-    pool.query('SELECT id, name, lat, lng, clock_minutes AS "clockMinutes" FROM stores WHERE id = $1', [storeId]),
+  const [stores, riders, orders, trips, plans, pending] = await Promise.all([
+    pool.query('SELECT id, name, lat, lng, clock_minutes AS "clockMinutes", running FROM stores WHERE id = $1', [storeId]),
     pool.query('SELECT id, number, name, bag_limit AS "bagLimit" FROM riders WHERE store_id = $1 ORDER BY number', [storeId]),
     pool.query(
-      `SELECT id, number, customer_name AS "customerName", lat, lng, size, deadline, status
+      `SELECT id, number, customer_name AS "customerName", lat, lng, size, deadline, status,
+              trip_id AS "tripId", arrive_at AS "arriveAt"
        FROM orders WHERE store_id = $1 ORDER BY number`,
+      [storeId],
+    ),
+    pool.query(
+      `SELECT id, rider_id AS "riderId", left_at AS "leftAt", returns_at AS "returnsAt"
+       FROM trips WHERE store_id = $1 AND NOT finished`,
       [storeId],
     ),
     pool.query(
@@ -84,8 +91,10 @@ export async function getStoreState(storeId) {
   if (stores.rows.length === 0) throw new HttpError(404, 'Store not found');
   return {
     store: stores.rows[0],
+    serviceMinutes: SERVICE_MINUTES,
     riders: riders.rows,
     orders: orders.rows,
+    trips: trips.rows, // riders who are out right now
     plan: plans.rows[0] ?? null, // the newest finished plan
     isPlanning: pending.rows.length > 0,
   };

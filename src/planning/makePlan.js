@@ -2,11 +2,11 @@ import { config } from '../config.js';
 import { checkPlan } from '../algorithm/checkPlan.js';
 import { measureRoute } from '../algorithm/route.js';
 import { pool, withTransaction } from '../db/pool.js';
-import { lockStore } from '../db/stores.js';
+import { lockStore, SERVICE_MINUTES } from '../db/stores.js';
 import { solveInThread } from './solveInThread.js';
 import { getTravelTable } from './travelSource.js';
 
-const SERVICE_MINUTES = 3;
+const PACKING_MINUTES = 3; // allowed at the store before a trip
 const MAX_TRIES = 5;
 
 // Makes and saves a plan. If the orders change while it is thinking, the result
@@ -43,7 +43,12 @@ async function planSnapshot({ store, riders, orders }) {
   const { travel, source } = await getTravelTable([store, ...orders]);
   const problem = {
     orders: [null, ...orders.map(({ size, deadline }) => ({ size, deadline }))],
-    riders: riders.map((rider) => ({ id: rider.id, bagLimit: rider.bag_limit, startTime: store.clock_minutes })),
+    riders: riders.map((rider) => ({
+      id: rider.id,
+      bagLimit: rider.bag_limit,
+      // A rider who is out can only start the next trip after coming back.
+      startTime: Math.max(store.clock_minutes, rider.free_at) + PACKING_MINUTES,
+    })),
     serviceMinutes: SERVICE_MINUTES,
     travel,
   };
@@ -95,10 +100,11 @@ async function savePlan(planId, snapshot, result) {
     if (store.version !== snapshot.store.version) return false;
     await client.query(
       `UPDATE plans SET status = 'done', finished_at = clock_timestamp(), routes = $2, unassigned = $3, travel = $4,
-              baseline = $5, travel_source = $6
+              baseline = $5, travel_source = $6,
+              store_version = $7
        WHERE id = $1`,
       [planId, JSON.stringify(result.routes), JSON.stringify(result.unassigned), result.travel,
-        JSON.stringify(result.baseline), result.source],
+        JSON.stringify(result.baseline), result.source, store.version],
     );
     return true;
   });

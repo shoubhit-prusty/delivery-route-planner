@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { createDemoStore } from '../data/demoStore.js';
 import { addOrder, createStore, getStoreState } from '../db/stores.js';
+import { HttpError } from '../errors.js';
+import { announceChange } from '../live/changes.js';
+import { setRunning } from '../live/tick.js';
 import { requestPlan } from '../planning/queue.js';
 
 const place = {
@@ -29,6 +32,8 @@ const orderBody = z.object({
   size: z.number().int().min(1).max(100).default(1),
   deliverWithinMinutes: z.number().min(5).max(600).default(90),
 });
+
+const clockBody = z.object({ running: z.boolean() });
 
 export async function routes(app) {
   // Creating data gets a stricter limit than reading it.
@@ -59,5 +64,14 @@ export async function routes(app) {
   app.post('/stores/:id/plans', async (request, reply) => {
     const { id } = storeId.parse(request.params);
     return reply.code(202).send({ planId: await requestPlan(id) });
+  });
+
+  // Starts or pauses the simulated day.
+  app.put('/stores/:id/clock', async (request) => {
+    const { id } = storeId.parse(request.params);
+    const { running } = clockBody.parse(request.body);
+    if (!(await setRunning(id, running))) throw new HttpError(404, 'Store not found');
+    announceChange(id);
+    return { running };
   });
 }

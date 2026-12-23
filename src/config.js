@@ -12,6 +12,7 @@ export const config = {
   redisUrl: env.REDIS_URL ?? 'redis://localhost:6380',
   queuePrefix: env.QUEUE_PREFIX ?? 'planner',
   solveTimeLimitMs: Number(env.SOLVE_TIME_LIMIT_MS ?? 1000),
+  simulationSpeed: Number(env.SIMULATION_SPEED ?? 60),
   travelProvider: env.TRAVEL_PROVIDER ?? 'estimate',
   osrmUrl: env.OSRM_URL ?? 'https://router.project-osrm.org',
   runWorkerInApi: (env.RUN_WORKER_IN_API ?? 'true') === 'true',

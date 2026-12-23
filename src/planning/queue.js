@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { pool, withTransaction } from '../db/pool.js';
 import { lockStore } from '../db/stores.js';
 import { HttpError } from '../errors.js';
+import { announceChange } from '../live/changes.js';
 import { makePlan } from './makePlan.js';
 
 const QUEUE = 'plans';
@@ -47,6 +48,7 @@ export async function requestPlan(storeId) {
     await failPlan(planId);
     throw new HttpError(503, 'Planning is not available right now');
   }
+  announceChange(storeId);
   return planId;
 }
 
