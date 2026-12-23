@@ -1,7 +1,7 @@
 import { createRandom } from './random.js';
 import { buildTravelTable } from './travelTime.js';
 
-const STORE = { lat: 20.2961, lng: 85.8245 }; // Bhubaneswar
+export const STORE = { lat: 20.2961, lng: 85.8245 }; // Bhubaneswar
 
 // Creates made-up orders around the store.
 //
