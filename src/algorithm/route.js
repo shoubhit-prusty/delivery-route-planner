@@ -6,9 +6,10 @@ const STORE = 0;
 // is always better than saving a few minutes.
 const UNASSIGNED_PENALTY = 1000;
 
-// Walks along a route and works out its times and bag load.
-export function measureRoute(problem, route) {
-  let clock = 0;
+// Walks along a route and works out its times and bag load. startTime is when
+// the rider leaves the store.
+export function measureRoute(problem, route, startTime = 0) {
+  let clock = startTime;
   let travel = 0;
   let load = 0;
   let place = STORE;
@@ -28,12 +29,13 @@ export function measureRoute(problem, route) {
   }
 
   travel += problem.travel[place][STORE]; // ride back
-  return { travel, load, arrivals, lateOrders };
+  clock += problem.travel[place][STORE];
+  return { travel, load, arrivals, lateOrders, returnTime: clock };
 }
 
 // Can this rider do this route without overfilling the bag or being late?
 export function isAllowed(problem, rider, route) {
-  const { load, lateOrders } = measureRoute(problem, route);
+  const { load, lateOrders } = measureRoute(problem, route, rider.startTime);
   return load <= rider.bagLimit && lateOrders.length === 0;
 }
 

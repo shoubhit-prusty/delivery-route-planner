@@ -2,6 +2,7 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
 import { ZodError } from 'zod';
 import { pool } from '../db/pool.js';
+import { redis } from '../redis.js';
 import { routes } from './routes.js';
 
 export async function buildApp({ logger = false } = {}) {
@@ -23,7 +24,7 @@ export async function buildApp({ logger = false } = {}) {
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
 
   app.get('/health', async () => {
-    await pool.query('SELECT 1');
+    await Promise.all([pool.query('SELECT 1'), redis.ping()]);
     return { ok: true };
   });
   await app.register(routes, { prefix: '/api' });

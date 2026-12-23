@@ -4,13 +4,14 @@
 // A "mask" is a number whose bits say which orders are in a group:
 // binary 0101 means orders 1 and 3.
 //
-// Needs riders that are all alike. Returns the least travel that delivers every
+// Needs riders that are all alike and all start at time 0. Returns the least travel that delivers every
 // order, or Infinity if that is impossible.
 const MAX_ORDERS = 12;
 
 export function exactTravel(problem) {
   const count = problem.orders.length - 1;
   if (count > MAX_ORDERS) throw new Error(`exactTravel supports at most ${MAX_ORDERS} orders`);
+  if (problem.riders.some((r) => r.startTime)) throw new Error('riders must start at time 0');
   if (new Set(problem.riders.map((r) => r.bagLimit)).size > 1) throw new Error('riders must be alike');
 
   const oneRider = bestSingleRoutes(problem, count);

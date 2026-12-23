@@ -4,6 +4,12 @@ import pg from 'pg';
 const url = process.env.TEST_DATABASE_URL ?? 'postgres://planner:planner@localhost:5434/planner_test';
 process.env.DATABASE_URL = url;
 
+// Redis database 1, and queue names no other test file uses.
+process.env.REDIS_URL ??= 'redis://localhost:6380/1';
+process.env.QUEUE_PREFIX = `test-${process.pid}`;
+process.env.SOLVE_TIME_LIMIT_MS = '100';
+process.env.TRAVEL_PROVIDER = 'estimate';
+
 const name = new URL(url).pathname.slice(1);
 if (!name.endsWith('_test')) throw new Error('The test database name must end with _test');
 

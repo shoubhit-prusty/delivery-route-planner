@@ -1,0 +1,105 @@
+import { config } from '../config.js';
+import { checkPlan } from '../algorithm/checkPlan.js';
+import { measureRoute } from '../algorithm/route.js';
+import { pool, withTransaction } from '../db/pool.js';
+import { lockStore } from '../db/stores.js';
+import { solveInThread } from './solveInThread.js';
+import { getTravelTable } from './travelSource.js';
+
+const SERVICE_MINUTES = 3;
+const MAX_TRIES = 5;
+
+// Makes and saves a plan. If the orders change while it is thinking, the result
+// is out of date, so it is thrown away and planning starts again.
+export async function makePlan(planId) {
+  const { rows } = await pool.query(
+    "UPDATE plans SET status = 'running' WHERE id = $1 AND status IN ('queued', 'running') RETURNING store_id",
+    [planId],
+  );
+  if (rows.length === 0) return; // already finished
+
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    const snapshot = await readSnapshot(rows[0].store_id);
+    const result = await planSnapshot(snapshot);
+    if (await savePlan(planId, snapshot, result)) return;
+  }
+  throw new Error('Orders kept changing while planning');
+}
+
+// Reads the store, riders and waiting orders as they are at one moment.
+async function readSnapshot(storeId) {
+  return withTransaction(async (client) => {
+    const store = await lockStore(client, storeId);
+    const riders = await client.query('SELECT * FROM riders WHERE store_id = $1 ORDER BY number', [storeId]);
+    const orders = await client.query(
+      "SELECT * FROM orders WHERE store_id = $1 AND status = 'waiting' ORDER BY number",
+      [storeId],
+    );
+    return { store, riders: riders.rows, orders: orders.rows };
+  });
+}
+
+async function planSnapshot({ store, riders, orders }) {
+  const { travel, source } = await getTravelTable([store, ...orders]);
+  const problem = {
+    orders: [null, ...orders.map(({ size, deadline }) => ({ size, deadline }))],
+    riders: riders.map((rider) => ({ id: rider.id, bagLimit: rider.bag_limit, startTime: store.clock_minutes })),
+    serviceMinutes: SERVICE_MINUTES,
+    travel,
+  };
+  const { plan, baseline } = await solveInThread(problem, config.solveTimeLimitMs);
+
+  // Never save a broken plan, even if the algorithm has a bug.
+  const errors = checkPlan(problem, plan);
+  if (errors.length > 0) throw new Error(`Invalid plan: ${errors.join('; ')}`);
+
+  const routes = plan.routes.map((route, i) => {
+    const { startTime } = problem.riders[i];
+    const measured = measureRoute(problem, route, startTime);
+    return {
+      riderId: riders[i].id,
+      travel: measured.travel,
+      leaveAt: startTime,
+      returnAt: measured.returnTime,
+      stops: route.map((order, j) => ({ orderId: orders[order - 1].id, arriveAt: measured.arrivals[j] })),
+    };
+  });
+
+  const earliestStart = Math.min(...problem.riders.map((rider) => rider.startTime));
+  const biggestBag = Math.max(...problem.riders.map((rider) => rider.bagLimit));
+  const unassigned = plan.unassigned.map((order) => {
+    const { size, deadline } = problem.orders[order];
+    let reason = 'Riders are too busy to deliver it on time';
+    if (size > biggestBag) reason = 'Too big for any bag';
+    else if (earliestStart + travel[0][order] > deadline) reason = 'Too far away to reach in time';
+    return { orderId: orders[order - 1].id, reason };
+  });
+
+  return {
+    routes,
+    unassigned,
+    travel: routes.reduce((sum, route) => sum + route.travel, 0),
+    baseline: {
+      travel: baseline.travel,
+      undelivered: baseline.unassigned.length,
+      routes: baseline.routes.map((route) => route.map((order) => orders[order - 1].id)),
+    },
+    source,
+  };
+}
+
+// Returns false when the orders changed since the snapshot.
+async function savePlan(planId, snapshot, result) {
+  return withTransaction(async (client) => {
+    const store = await lockStore(client, snapshot.store.id);
+    if (store.version !== snapshot.store.version) return false;
+    await client.query(
+      `UPDATE plans SET status = 'done', finished_at = clock_timestamp(), routes = $2, unassigned = $3, travel = $4,
+              baseline = $5, travel_source = $6
+       WHERE id = $1`,
+      [planId, JSON.stringify(result.routes), JSON.stringify(result.unassigned), result.travel,
+        JSON.stringify(result.baseline), result.source],
+    );
+    return true;
+  });
+}

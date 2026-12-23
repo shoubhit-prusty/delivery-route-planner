@@ -1,18 +1,8 @@
-import './setup.js';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { app, closeAll, createDemo as demo, post } from './helpers.js';
 
-const { buildApp } = await import('../../src/server/app.js');
-const { pool } = await import('../../src/db/pool.js');
-
-const app = await buildApp();
-after(async () => {
-  await app.close();
-  await pool.end();
-});
-
-const post = (url, payload) => app.inject({ method: 'POST', url, payload });
-const demo = async (options) => (await post('/api/demo', options)).json();
+after(closeAll);
 
 const order = { customerName: 'Asha', lat: 20.3, lng: 85.83 };
 

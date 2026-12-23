@@ -22,7 +22,7 @@ export function checkPlan(problem, plan) {
   plan.routes.forEach((route, i) => {
     const rider = problem.riders[i];
     if (!rider) return;
-    const { load, lateOrders } = measureRoute(problem, route);
+    const { load, lateOrders } = measureRoute(problem, route, rider.startTime);
     if (load > rider.bagLimit) errors.push(`rider ${rider.id} carries ${load}, limit ${rider.bagLimit}`);
     for (const order of lateOrders) errors.push(`order ${order} is late`);
   });

@@ -45,6 +45,7 @@ export async function addOrder(storeId, order) {
     if (rows[0].waiting >= MAX_WAITING_ORDERS) {
       throw new HttpError(409, `A store can have at most ${MAX_WAITING_ORDERS} waiting orders`);
     }
+    await client.query('UPDATE stores SET version = version + 1 WHERE id = $1', [storeId]);
     return insertOrder(client, store, order);
   });
 }
@@ -62,7 +63,7 @@ async function insertOrder(client, store, order) {
 
 // Everything the website needs to draw one store.
 export async function getStoreState(storeId) {
-  const [stores, riders, orders] = await Promise.all([
+  const [stores, riders, orders, plans, pending] = await Promise.all([
     pool.query('SELECT id, name, lat, lng, clock_minutes AS "clockMinutes" FROM stores WHERE id = $1', [storeId]),
     pool.query('SELECT id, number, name, bag_limit AS "bagLimit" FROM riders WHERE store_id = $1 ORDER BY number', [storeId]),
     pool.query(
@@ -70,7 +71,22 @@ export async function getStoreState(storeId) {
        FROM orders WHERE store_id = $1 ORDER BY number`,
       [storeId],
     ),
+    pool.query(
+      `SELECT id, routes, unassigned, travel, baseline, travel_source AS "travelSource"
+       FROM plans WHERE store_id = $1 AND status = 'done' ORDER BY finished_at DESC LIMIT 1`,
+      [storeId],
+    ),
+    pool.query(
+      "SELECT 1 FROM plans WHERE store_id = $1 AND status IN ('queued', 'running') LIMIT 1",
+      [storeId],
+    ),
   ]);
   if (stores.rows.length === 0) throw new HttpError(404, 'Store not found');
-  return { store: stores.rows[0], riders: riders.rows, orders: orders.rows };
+  return {
+    store: stores.rows[0],
+    riders: riders.rows,
+    orders: orders.rows,
+    plan: plans.rows[0] ?? null, // the newest finished plan
+    isPlanning: pending.rows.length > 0,
+  };
 }

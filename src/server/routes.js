@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createDemoStore } from '../data/demoStore.js';
 import { addOrder, createStore, getStoreState } from '../db/stores.js';
+import { requestPlan } from '../planning/queue.js';
 
 const place = {
   lat: z.number().min(-90).max(90),
@@ -47,6 +48,16 @@ export async function routes(app) {
 
   app.post('/stores/:id/orders', async (request, reply) => {
     const { id } = storeId.parse(request.params);
-    return reply.code(201).send(await addOrder(id, orderBody.parse(request.body)));
+    const order = await addOrder(id, orderBody.parse(request.body));
+    // The order is saved either way. If planning can't start, the user can still
+    // press Optimize later.
+    await requestPlan(id).catch((error) => request.log.error(error));
+    return reply.code(201).send(order);
+  });
+
+  // 202 = accepted: the plan is made in the background.
+  app.post('/stores/:id/plans', async (request, reply) => {
+    const { id } = storeId.parse(request.params);
+    return reply.code(202).send({ planId: await requestPlan(id) });
   });
 }

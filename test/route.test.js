@@ -24,6 +24,14 @@ test('a route may use the exact limit, but not go over it', () => {
   assert.equal(isAllowed(problem, ravi, [A, B, C]), false); // bag is overfull
 });
 
+test('a rider who starts later arrives later', () => {
+  const problem = smallProblem({ deadlines: { [B]: 10 } });
+  assert.deepEqual(measureRoute(problem, [A, B], 30).arrivals, [35, 37]);
+  assert.equal(measureRoute(problem, [A, B], 30).returnTime, 44);
+  assert.equal(isAllowed(problem, { bagLimit: 2, startTime: 3 }, [A, B]), true);
+  assert.equal(isAllowed(problem, { bagLimit: 2, startTime: 4 }, [A, B]), false);
+});
+
 test('scores the good and bad plans from the worked example', () => {
   const problem = smallProblem();
   assert.equal(scorePlan(problem, { routes: [[A, C], [B, D]], unassigned: [] }).score, 48);

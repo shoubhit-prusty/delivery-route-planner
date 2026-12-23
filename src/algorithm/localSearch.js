@@ -9,8 +9,9 @@ const TINY = 1e-9; // ignore "savings" that are only rounding noise
 export function costOfChange(problem, routes, changes) {
   let extra = 0;
   for (const [rider, newRoute] of changes) {
-    const { travel, load, lateOrders } = measureRoute(problem, newRoute);
-    if (load > problem.riders[rider].bagLimit || lateOrders.length > 0) return null;
+    const { bagLimit, startTime } = problem.riders[rider];
+    const { travel, load, lateOrders } = measureRoute(problem, newRoute, startTime);
+    if (load > bagLimit || lateOrders.length > 0) return null;
     extra += travel - measureRoute(problem, routes[rider]).travel;
   }
   return extra;
