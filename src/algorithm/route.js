@@ -1,0 +1,45 @@
+// A route is a list of order numbers in delivery order, e.g. [3, 1, 7].
+// The store (place 0) is not in the list, but every route starts and ends there.
+const STORE = 0;
+
+// An undelivered order costs far more than any detour, so delivering an order
+// is always better than saving a few minutes.
+const UNASSIGNED_PENALTY = 1000;
+
+// Walks along a route and works out its times and bag load.
+export function measureRoute(problem, route) {
+  let clock = 0;
+  let travel = 0;
+  let load = 0;
+  let place = STORE;
+  const lateOrders = [];
+  const arrivals = [];
+
+  for (const order of route) {
+    const minutes = problem.travel[place][order];
+    travel += minutes;
+    clock += minutes;
+    arrivals.push(clock);
+    if (clock > problem.orders[order].deadline) lateOrders.push(order);
+
+    clock += problem.serviceMinutes;
+    load += problem.orders[order].size;
+    place = order;
+  }
+
+  travel += problem.travel[place][STORE]; // ride back
+  return { travel, load, arrivals, lateOrders };
+}
+
+// Can this rider do this route without overfilling the bag or being late?
+export function isAllowed(problem, rider, route) {
+  const { load, lateOrders } = measureRoute(problem, route);
+  return load <= rider.bagLimit && lateOrders.length === 0;
+}
+
+// A plan is { routes, unassigned }, where routes[i] belongs to riders[i].
+// Lower score is better.
+export function scorePlan(problem, plan) {
+  const travel = plan.routes.reduce((sum, route) => sum + measureRoute(problem, route).travel, 0);
+  return { travel, score: travel + plan.unassigned.length * UNASSIGNED_PENALTY };
+}
