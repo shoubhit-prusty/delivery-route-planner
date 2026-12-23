@@ -1,8 +1,10 @@
 import { cheapestInsertion } from './algorithm/cheapestInsertion.js';
 import { checkPlan } from './algorithm/checkPlan.js';
+import { exactTravel } from './algorithm/exact.js';
 import { localSearch } from './algorithm/localSearch.js';
 import { nearestNeighbour } from './algorithm/nearestNeighbour.js';
 import { scorePlan } from './algorithm/route.js';
+import { solve } from './algorithm/solve.js';
 import { createSampleProblem } from './data/sampleProblem.js';
 
 // One problem could be lucky, so compare on many.
@@ -11,6 +13,7 @@ const algorithms = {
   'nearest neighbour': nearestNeighbour,
   'cheapest insertion': cheapestInsertion,
   '+ local search': (problem) => localSearch(problem, cheapestInsertion(problem)),
+  '+ simulated annealing': (problem) => solve(problem),
 };
 
 const problems = Array.from({ length: PROBLEM_COUNT }, (_, i) => createSampleProblem({ seed: i + 1 }));
@@ -60,3 +63,20 @@ console.table(
   ),
 );
 console.log('* only problems where both deliver every order');
+
+// How close is the full planner to the best possible answer?
+// Only small problems can be solved exactly.
+const small = Array.from({ length: 50 }, (_, i) =>
+  createSampleProblem({ seed: i + 1, orderCount: 10, riderCount: 3, bagLimit: 9 }));
+const gaps = [];
+for (const problem of small) {
+  const best = exactTravel(problem);
+  const plan = solve(problem);
+  if (best === Infinity || plan.unassigned.length > 0) continue;
+  gaps.push((scorePlan(problem, plan).travel / best - 1) * 100);
+}
+console.log(`\nAgainst the exact best answer (${small.length} problems, 10 orders, 3 riders):`);
+console.log(`  compared:       ${gaps.length}`);
+console.log(`  best possible:  ${gaps.filter((gap) => gap < 0.001).length}`);
+console.log(`  average gap:    ${average(gaps).toFixed(2)}%`);
+console.log(`  largest gap:    ${Math.max(...gaps).toFixed(2)}%`);

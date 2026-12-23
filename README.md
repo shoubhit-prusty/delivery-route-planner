@@ -13,7 +13,8 @@ quickly and then improves it.
 - [x] Sample data, plan checker and tests
 - [x] Nearest neighbour (baseline)
 - [x] Cheapest insertion (greedy)
-- [ ] Local search and simulated annealing
+- [x] Local search and simulated annealing
+- [x] Exact solver for checking small problems
 - [ ] Database and API
 - [ ] Map
 - [ ] Background worker and caching
@@ -37,19 +38,27 @@ npm run compare
 3. **Cheapest insertion:** takes the most urgent order first and puts it where
    it adds the least travel, trying every position of every rider.
 
+4. **Local search:** tries small changes (move an order, swap two orders,
+   reverse part of a route) and keeps the ones that help.
+5. **Simulated annealing:** sometimes accepts a slightly worse plan, so it does
+   not get stuck. It always keeps the best plan it has seen.
+
 A plan's score is its travel minutes plus 1000 for each undelivered order. Lower
 is better.
 
-## Results so far
+## Results
 
-Averages over 100 made-up problems with 50 orders and 5 riders each:
+100 made-up problems with 50 orders and 5 riders each (`npm run compare`):
 
-| Algorithm | Travel (min) | Undelivered orders | Problems with everything delivered |
-|---|---|---|---|
-| Nearest neighbour | 393.1 | 1.25 | 29 of 100 |
-| Cheapest insertion | 510.2 | 0.29 | 88 of 100 |
+| Algorithm | Travel (min) | Undelivered orders | Problems with everything delivered | Travel vs baseline* |
+|---|---|---|---|---|
+| Nearest neighbour (baseline) | 393.1 | 1.25 | 29 of 100 | |
+| Cheapest insertion | 510.2 | 0.29 | 88 of 100 | +27.6% |
+| + local search | 345.3 | 0.02 | 99 of 100 | -14.3% |
+| + simulated annealing | 304.2 | 0 | 100 of 100 | **-24.8%** |
 
-Cheapest insertion delivers more orders on time but travels further. Serving
-urgent orders first makes the routes zigzag. On the 25 problems where both
-deliver everything, it travels 27.6% more. Local search is the next step, to
-reduce that travel.
+\* Only counts problems where both deliver every order (25 to 29 of the 100),
+because a plan that skips orders also travels less.
+
+On 50 smaller problems (10 orders, 3 riders), the planner found the best possible
+answer in 49. The largest gap was 0.40%.
